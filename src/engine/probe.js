@@ -61,15 +61,19 @@ function normalizeVideo(j, d) {
   };
 }
 
-/** Normaliza a saída `gallery-dl -J` (lista de mensagens) em lista de itens. */
-function normalizeGallery(messages, d) {
+/**
+ * Normaliza a saída `gallery-dl -J` (lista de mensagens) em lista de itens.
+ * Post apagado vem como lista vazia, com o motivo só no `stderr`.
+ */
+function normalizeGallery(messages, d, stderr = '') {
   if (!Array.isArray(messages)) throw new FriendlyError('NO_MEDIA');
   // Mensagem de erro do gallery-dl: [-1, {error, message}]
   const err = messages.find((m) => Array.isArray(m) && m[0] === -1);
   const urls = messages.filter((m) => Array.isArray(m) && m[0] === 3 && typeof m[1] === 'string');
   if (!urls.length) {
     if (err) throw toFriendly(`${err[1]?.error || ''} ${err[1]?.message || ''}`);
-    throw new FriendlyError('NO_MEDIA');
+    const reason = toFriendly(String(stderr).split(/\r?\n/).filter((l) => l.includes('[error]')).join('\n'));
+    throw reason.code === 'UNKNOWN' ? new FriendlyError('NO_MEDIA', { detail: reason.detail }) : reason;
   }
   const meta = urls[0][2] || {};
   const items = urls.map(([, url, kw = {}], i) => {
@@ -174,7 +178,7 @@ async function probeGallery(d, opts) {
   const r = await run(gallerydl, args, { signal: opts.signal });
   let msgs;
   try { msgs = JSON.parse(r.stdout); } catch { throw toFriendly(r.stderr || 'NO_MEDIA'); }
-  return normalizeGallery(msgs, d);
+  return normalizeGallery(msgs, d, r.stderr);
 }
 
 // Erros em que vale tentar de novo com/sem login.
@@ -231,7 +235,8 @@ async function probeOnce(d, opts) {
         // senão "não tem vídeo" mandaria a pessoa escolher JPG à toa.
         const ge = toFriendly(e);
         if (!['UNKNOWN', 'NO_MEDIA', 'UNSUPPORTED_URL'].includes(ge.code)) throw ge;
-        throw code === 'UNKNOWN' ? ge : toFriendly(v.error);
+        // O site já foi reconhecido: "site não suportado" do yt-dlp aqui só confundiria.
+        throw ['UNKNOWN', 'UNSUPPORTED_URL'].includes(code) ? ge : toFriendly(v.error);
       }
     }
     throw toFriendly(v.error);

@@ -38,7 +38,7 @@ const PATTERNS = [
   ['RATE_LIMITED', /HTTP Error 429|Too Many Requests|rate[- ]limit/i],
   // Vem antes de UNAVAILABLE: com o yt-dlp velho, o YouTube parece "indisponível" sem estar.
   ['ENGINE_OUTDATED', /challenge solving failed|Confirm you are on the latest version using\s+yt-dlp -U/i],
-  ['UNAVAILABLE', /Video unavailable|(video|content|post) is (unavailable|not available)|has been removed|no longer available|not available in your country|HTTP Error 404|NotFoundError|does not exist/i],
+  ['UNAVAILABLE', /Video unavailable|(video|content|post) (is )?(unavailable|not available)|has been removed|no longer available|not available in your country|HTTP Error 404|NotFoundError|does not exist/i],
   ['FORMAT_UNAVAILABLE', /Requested format is not available/i],
   ['DISK_FULL', /No space left|Errno 28|ENOSPC/i],
   ['PERMISSION', /Permission denied|Errno 13|EACCES|EPERM|being used by another process/i],

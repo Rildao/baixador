@@ -108,6 +108,15 @@ test('normalizeVideo troca "Video by fulano" pela legenda', () => {
   assert.equal(normalizeVideo({ title: 'Título normal', description: 'legenda' }, d).title, 'Título normal');
 });
 
+test('post apagado diz que está indisponível, e não "site não suportado"', () => {
+  const d = { platform: 'tiktok', name: 'TikTok', url: 'u' };
+  const stderr = '[tiktok][info] Solving JavaScript challenge\n[tiktok][error] https://www.tiktok.com/@x/video/1: Requested post not available\n';
+  assert.throws(() => normalizeGallery([], d, stderr), (e) => e.code === 'UNAVAILABLE');
+  // Só linhas de erro contam: um aviso não pode virar o motivo.
+  assert.throws(() => normalizeGallery([], d, '[tiktok][warning] login required for some posts\n'), (e) => e.code === 'NO_MEDIA');
+  assert.throws(() => normalizeGallery([], d), (e) => e.code === 'NO_MEDIA');
+});
+
 test('normalizeGallery monta itens do carrossel', () => {
   const msgs = [
     [2, { username: 'cliente', description: 'Legenda do post\nsegunda linha' }],
