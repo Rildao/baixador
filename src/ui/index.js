@@ -429,7 +429,10 @@ async function renderAccounts() {
       btn.disabled = true;
       btn.textContent = s.connected ? 'Desconectando…' : 'Faça login na janela…';
       try {
-        if (s.connected) await api.accounts.disconnect(s.id); else await api.accounts.connect(s.id);
+        if (s.connected) {
+          const r = await api.accounts.disconnect(s.id);
+          if (r?.busy) alert('Espere os downloads da fila terminarem (ou cancele) para desconectar.');
+        } else await api.accounts.connect(s.id);
       } finally { renderAccounts(); }
     });
     return el('div', { class: 'acc' },

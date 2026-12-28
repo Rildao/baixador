@@ -135,6 +135,15 @@ async function probeVideo(d, opts) {
 }
 
 /**
+ * Apaga as leituras guardadas. Elas podem conter cookies do site, então não
+ * ficam no PC depois de fechar o app ou desconectar uma conta.
+ */
+function clearInfoCache() {
+  const path = require('path');
+  try { require('fs').rmSync(path.join(require('os').tmpdir(), 'baixador-info'), { recursive: true, force: true }); } catch {}
+}
+
+/**
  * Guarda o JSON da leitura para o download reaproveitar (--load-info-json):
  * evita visitar a página de novo, que é quando sites como o TikTok recusam.
  */
@@ -245,4 +254,4 @@ async function probeOnce(d, opts) {
   }
 }
 
-module.exports = { probe, normalizeVideo, normalizeGallery, ytdlpCommon, cookieArgs, qualityLabel };
+module.exports = { probe, clearInfoCache, normalizeVideo, normalizeGallery, ytdlpCommon, cookieArgs, qualityLabel };

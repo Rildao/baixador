@@ -47,7 +47,8 @@ Quando um site parar de funcionar, clique em **Atualizar motores** no topo do ap
   [`release.yml`](.github/workflows/release.yml). Dá para conferir que o arquivo saiu deste código:
   `gh attestation verify Baixador.zip --repo Rildao/baixador`
 - **Não tem servidor próprio, anúncio nem telemetria.** O app fala com o site do link
-  que você colou e, quando você clica em "Atualizar motores", com as páginas oficiais do yt-dlp e do gallery-dl.
+  que você colou (e os servidores de mídia dele), com a página de login quando você conecta uma conta
+  e, quando você clica em "Atualizar motores", com as páginas oficiais do yt-dlp e do gallery-dl.
 
 ### O que acontece com o login
 

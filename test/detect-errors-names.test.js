@@ -102,8 +102,8 @@ test('normalizeVideo: vídeo vertical usa o lado menor e acha a duração nos fo
 
 test('normalizeVideo troca "Video by fulano" pela legenda', () => {
   const d = { platform: 'instagram', name: 'Instagram', url: 'u' };
-  const r = normalizeVideo({ title: 'Video by furia.cs2', description: '\nFalleN encontra fãs\nO Mundo' }, d);
-  assert.equal(r.title, 'FalleN encontra fãs');
+  const r = normalizeVideo({ title: 'Video by fulano', description: '\nPrimeira linha da legenda\nSegunda linha' }, d);
+  assert.equal(r.title, 'Primeira linha da legenda');
   assert.equal(normalizeVideo({ title: 'Video by x' }, d).title, 'Video by x');
   assert.equal(normalizeVideo({ title: 'Título normal', description: 'legenda' }, d).title, 'Título normal');
 });

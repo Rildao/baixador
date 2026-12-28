@@ -14,6 +14,9 @@ class Accounts {
     this.file = file;
     this.ses = session.fromPartition(PARTITION);
     this.ses.setUserAgent(cleanUserAgent(this.ses.getUserAgent()));
+    // Página de login não precisa de câmera, microfone, localização nem notificação.
+    this.ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    this.ses.setPermissionCheckHandler(() => false);
   }
 
   async _siteCookies(site) {
@@ -33,6 +36,20 @@ class Accounts {
       out.push({ id, name: site.name, connected: await this.isConnected(id) });
     }
     return out;
+  }
+
+  async _removeCookies(cookies) {
+    for (const c of cookies) {
+      const url = `http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path || '/'}`;
+      await this.ses.cookies.remove(url, c.name);
+    }
+    await this.ses.cookies.flushStore();
+  }
+
+  /** Quem entra "com o Google" deixaria a conta Google salva no app: só ficam os sites da lista. */
+  async _dropOtherSites() {
+    const all = await this.ses.cookies.get({});
+    await this._removeCookies(all.filter((c) => !Object.values(SITES).some((s) => matchesDomain(c.domain, s.domain))));
   }
 
   /** Reescreve o cookies.txt só com os sites conectados. */
@@ -63,7 +80,7 @@ class Accounts {
         parent,
         title: `Conectar ${site.name}`,
         autoHideMenuBar: true,
-        webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true },
+        webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, spellcheck: false },
       });
       let closeTimer = null;
       const onChange = (_e, cookie, _cause, removed) => {
@@ -77,7 +94,7 @@ class Accounts {
       win.on('closed', async () => {
         clearTimeout(closeTimer);
         this.ses.cookies.removeListener('changed', onChange);
-        await this.ses.cookies.flushStore();
+        await this._dropOtherSites();
         await this.exportFile();
         resolve(await this.isConnected(id));
       });
@@ -87,12 +104,10 @@ class Accounts {
 
   async disconnect(id) {
     const site = SITES[id];
-    for (const c of await this._siteCookies(site)) {
-      const url = `http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path || '/'}`;
-      await this.ses.cookies.remove(url, c.name);
-    }
-    await this.ses.cookies.flushStore();
-    await this.exportFile();
+    await this._removeCookies(await this._siteCookies(site));
+    await this._dropOtherSites();
+    // Sem nenhuma conta conectada, apaga também o resto que os sites guardaram (cache, armazenamento local).
+    if (!await this.exportFile()) await this.ses.clearStorageData();
   }
 }
 

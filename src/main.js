@@ -67,8 +67,13 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       sandbox: true,
+      spellcheck: false,
     },
   });
+  // A janela principal só mostra a tela do app: arrastar um link para cima dela
+  // não pode abrir o site aqui dentro, com acesso às funções do preload.
+  mainWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  mainWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWin.loadFile(path.join(__dirname, 'ui', 'index.html'));
   if (SELFTEST) {
     mainWin.webContents.once('did-finish-load', () => {
@@ -176,9 +181,10 @@ ipcMain.handle('file:show', (_e, p) => (fs.existsSync(p) ? revealInExplorer(p) :
 
 // ---------- Motores ----------
 // Não atualiza no meio de um download: o Windows não deixa trocar um .exe em uso.
+const queueBusy = () => queue.list().some((it) => ['queued', 'running'].includes(it.state));
 let updating = null;
 ipcMain.handle('engines:update', async () => {
-  if (queue.list().some((it) => ['queued', 'running'].includes(it.state))) return { busy: true };
+  if (queueBusy()) return { busy: true };
   updating ??= engine.updateEngines().finally(() => { updating = null; });
   try { return { results: await updating }; } catch (e) { return { error: engine.toFriendly(e).toJSON() }; }
 });
@@ -186,7 +192,15 @@ ipcMain.handle('engines:update', async () => {
 // ---------- Contas ----------
 ipcMain.handle('accounts:status', () => accounts.status());
 ipcMain.handle('accounts:connect', (_e, id) => accounts.connect(id, mainWin));
-ipcMain.handle('accounts:disconnect', (_e, id) => accounts.disconnect(id));
+// Os motores regravam o cookies.txt quando terminam: desconectar no meio de um
+// download poderia trazer o login de volta.
+ipcMain.handle('accounts:disconnect', async (_e, id) => {
+  if (queueBusy()) return { busy: true };
+  currentProbe?.abort();
+  await accounts.disconnect(id);
+  engine.clearInfoCache();
+  return { ok: true };
+});
 
 app.whenReady().then(() => {
   settings = SELFTEST ? {} : readJson(userFile('settings.json'), {});
@@ -203,3 +217,4 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => engine.clearInfoCache());
