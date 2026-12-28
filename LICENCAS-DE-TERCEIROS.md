@@ -14,6 +14,8 @@ licença. O Baixador só executa esses programas; o código deles não faz parte
 As versões exatas de cada programa ficam em `VERSOES.txt`, dentro do zip.
 Os zips da aba Releases usam o FFmpeg compilado em
 https://github.com/yt-dlp/FFmpeg-Builds, onde também estão as receitas de compilação.
+O gallery-dl vem do Codeberg ou, se ele estiver fora do ar, de
+https://github.com/gdl-org/builds, do mesmo projeto.
 
 Textos das licenças: [GPLv2](https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt) ·
 [GPLv3](https://www.gnu.org/licenses/gpl-3.0.txt) ·

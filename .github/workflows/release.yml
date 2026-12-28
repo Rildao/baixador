@@ -15,6 +15,7 @@ permissions:
 jobs:
   zip:
     runs-on: windows-latest
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -33,27 +34,46 @@ jobs:
         run: npm test
 
       - name: Baixar yt-dlp, gallery-dl e FFmpeg das páginas oficiais
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force bin, tmp | Out-Null
 
+          # Insiste quando o site falha, mas desiste se a transferência travar.
+          function Get-File([string]$Url, [string]$Out) {
+            curl.exe -fsSL --retry 5 --retry-delay 10 --retry-all-errors --connect-timeout 20 --speed-limit 1000 --speed-time 45 -o $Out $Url
+            if ($LASTEXITCODE) { throw "Não consegui baixar $Url" }
+          }
+          function Assert-Hash([string]$File, [string]$Expected) {
+            $actual = (Get-FileHash $File -Algorithm SHA256).Hash
+            if (-not $Expected -or $actual -ne $Expected) { throw "SHA-256 de $File não confere" }
+            "$File OK ($($actual.ToLower()))"
+          }
           # Baixa o arquivo e só aceita se o SHA-256 bater com a lista publicada pelo projeto.
-          $retry = @{ MaximumRetryCount = 6; RetryIntervalSec = 15 }
           function Get-Verified([string]$Base, [string]$Name, [string]$SumsName, [string]$Out) {
-            Invoke-WebRequest "$Base/$Name" -OutFile $Out @retry
-            Invoke-WebRequest "$Base/$SumsName" -OutFile "tmp/$SumsName" @retry
-            $line = Get-Content "tmp/$SumsName" | Where-Object { ($_ -split '\s+')[1] -replace '^\*', '' -eq $Name }
-            if (-not $line) { throw "$Name não está em $SumsName" }
-            $expected = (@($line)[0] -split '\s+')[0]
-            $actual = (Get-FileHash $Out -Algorithm SHA256).Hash
-            if ($actual -ne $expected) { throw "SHA-256 de $Name não confere" }
-            "$Name OK ($expected)"
+            Get-File "$Base/$SumsName" "tmp/$SumsName"
+            Get-File "$Base/$Name" $Out
+            $line = Get-Content "tmp/$SumsName" | Where-Object { ($_ -split '\s+')[1] -replace '^\*', '' -eq $Name } | Select-Object -First 1
+            $expected = ("$line" -split '\s+')[0]
+            Assert-Hash $Out $expected
           }
 
           Get-Verified 'https://github.com/yt-dlp/yt-dlp/releases/latest/download' 'yt-dlp.exe' 'SHA2-256SUMS' 'bin/yt-dlp.exe'
 
-          $g = Invoke-RestMethod 'https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest' @retry
-          Get-Verified "https://codeberg.org/mikf/gallery-dl/releases/download/$($g.tag_name)" 'gallery-dl.exe' 'SHA256SUMS' 'bin/gallery-dl.exe'
+          # O gallery-dl fica no Codeberg, que às vezes sai do ar. A reserva é a
+          # compilação que o próprio projeto publica no GitHub (gdl-org/builds).
+          try {
+            Get-File 'https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest' 'tmp/gallery-dl.json'
+            $tag = (Get-Content tmp/gallery-dl.json -Raw | ConvertFrom-Json).tag_name
+            Get-Verified "https://codeberg.org/mikf/gallery-dl/releases/download/$tag" 'gallery-dl.exe' 'SHA256SUMS' 'bin/gallery-dl.exe'
+          } catch {
+            "Codeberg falhou ($_). Usando gdl-org/builds."
+            $r = gh api repos/gdl-org/builds/releases/latest | ConvertFrom-Json
+            $asset = $r.assets | Where-Object name -eq 'gallery-dl_windows.exe'
+            Get-File $asset.browser_download_url 'bin/gallery-dl.exe'
+            Assert-Hash 'bin/gallery-dl.exe' ($asset.digest -replace '^sha256:', '')
+          }
 
           $ff = 'ffmpeg-master-latest-win64-gpl.zip'
           Get-Verified 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest' $ff 'checksums.sha256' "tmp/$ff"
