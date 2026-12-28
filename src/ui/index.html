@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>Baixador</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Baixador</h1>
+      <p class="muted small">Vídeo, áudio e imagem para quem edita.</p>
+    </div>
+    <div class="row">
+      <button id="enginesBtn" class="ghost" title="Baixa a versão mais nova do yt-dlp e do gallery-dl. Use quando um site parar de funcionar.">Atualizar motores</button>
+      <button id="accountsBtn" class="ghost">Contas</button>
+    </div>
+  </header>
+  <p id="enginesMsg" class="msg info" hidden></p>
+
+  <section id="accounts" class="card" hidden>
+    <div class="label">Contas conectadas</div>
+    <p class="muted small">Necessário só para conteúdo que pede login (post do Instagram, Reddit…). O login fica só no app.</p>
+    <div id="accountList"></div>
+  </section>
+
+  <section class="step">
+    <div class="label">1. Link</div>
+    <input id="url" type="text" placeholder="Cole o link do vídeo, áudio ou post" spellcheck="false" autofocus>
+  </section>
+
+  <section id="preview" class="step preview">
+    <p class="muted small">A prévia aparece aqui depois de colar o link.</p>
+  </section>
+
+  <section id="trimSec" class="step" hidden>
+    <div class="row between">
+      <div class="label">2. Trecho</div>
+      <label class="check"><input type="checkbox" id="full" checked> Vídeo inteiro</label>
+    </div>
+    <div id="bar" class="bar">
+      <div id="sel" class="sel"></div>
+      <div id="h1" class="handle" title="Início"></div>
+      <div id="h2" class="handle" title="Fim"></div>
+      <input id="t1" class="time" spellcheck="false">
+      <input id="t2" class="time" spellcheck="false">
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="label">3. Formato</div>
+    <div id="formats" class="chips"></div>
+    <div class="label sub">Qualidade</div>
+    <div id="qualities" class="chips"><span class="muted small">Escolha um formato.</span></div>
+    <label id="noAudioRow" class="switch sub" hidden><input type="checkbox" id="noAudio"><span class="track"></span> Sem áudio (só o vídeo)</label>
+  </section>
+
+  <section class="step actions">
+    <button id="dl" class="primary">Baixar</button>
+    <label class="switch"><input type="checkbox" id="useLast"><span class="track"></span> Baixar no último destino</label>
+    <span id="dlMsg" class="msg"></span>
+  </section>
+
+  <section class="step">
+    <div class="row between">
+      <div class="label">Histórico</div>
+      <button id="clearHist" class="ghost small">Limpar concluídos</button>
+    </div>
+    <div id="history"><p class="muted small empty">Seus downloads aparecem aqui.</p></div>
+  </section>
+</main>
+<script src="index.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "baixador",
+  "version": "0.1.0",
+  "private": true,
+  "productName": "Baixador",
+  "description": "Baixador de vídeos, áudios e imagens pensado para editores",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "try": "node scripts/try.js",
+    "pack": "node scripts/pack.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.2.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rildao/baixador.git"
+  }
+}

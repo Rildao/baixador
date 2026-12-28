@@ -1,0 +1,81 @@
+# Monta o Baixador.zip nos servidores do GitHub, a partir do código deste repositório.
+# Dispara ao enviar uma tag "v*" (ex.: v0.1.0). O release nasce como RASCUNHO:
+# só aparece para o público depois que o dono do repositório clicar em publicar.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write      # criar o release
+  id-token: write      # assinar o atestado de origem
+  attestations: write
+
+jobs:
+  zip:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Instalar o Electron
+        run: |
+          npm ci
+          npx install-electron
+
+      - name: Testes
+        run: npm test
+
+      - name: Baixar yt-dlp, gallery-dl e FFmpeg das páginas oficiais
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force bin, tmp | Out-Null
+
+          # Baixa o arquivo e só aceita se o SHA-256 bater com a lista publicada pelo projeto.
+          $retry = @{ MaximumRetryCount = 6; RetryIntervalSec = 15 }
+          function Get-Verified([string]$Base, [string]$Name, [string]$SumsName, [string]$Out) {
+            Invoke-WebRequest "$Base/$Name" -OutFile $Out @retry
+            Invoke-WebRequest "$Base/$SumsName" -OutFile "tmp/$SumsName" @retry
+            $line = Get-Content "tmp/$SumsName" | Where-Object { ($_ -split '\s+')[1] -replace '^\*', '' -eq $Name }
+            if (-not $line) { throw "$Name não está em $SumsName" }
+            $expected = (@($line)[0] -split '\s+')[0]
+            $actual = (Get-FileHash $Out -Algorithm SHA256).Hash
+            if ($actual -ne $expected) { throw "SHA-256 de $Name não confere" }
+            "$Name OK ($expected)"
+          }
+
+          Get-Verified 'https://github.com/yt-dlp/yt-dlp/releases/latest/download' 'yt-dlp.exe' 'SHA2-256SUMS' 'bin/yt-dlp.exe'
+
+          $g = Invoke-RestMethod 'https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest' @retry
+          Get-Verified "https://codeberg.org/mikf/gallery-dl/releases/download/$($g.tag_name)" 'gallery-dl.exe' 'SHA256SUMS' 'bin/gallery-dl.exe'
+
+          $ff = 'ffmpeg-master-latest-win64-gpl.zip'
+          Get-Verified 'https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest' $ff 'checksums.sha256' "tmp/$ff"
+          Expand-Archive "tmp/$ff" tmp/ffmpeg
+          Copy-Item tmp/ffmpeg/*/bin/ffmpeg.exe, tmp/ffmpeg/*/bin/ffprobe.exe bin/
+
+      - name: Montar o zip
+        run: |
+          npm run pack
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash dist/Baixador.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  Baixador.zip" | Out-File dist/SHA256SUMS.txt -Encoding ascii
+          Get-Content dist/SHA256SUMS.txt
+
+      # O GitHub só oferece atestado em repositórios públicos (nos planos comuns).
+      - name: Atestar que o zip saiu deste código
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/Baixador.zip
+
+      - name: Criar o release (rascunho)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" dist/Baixador.zip dist/SHA256SUMS.txt --draft --generate-notes --title "Baixador $env:GITHUB_REF_NAME"
